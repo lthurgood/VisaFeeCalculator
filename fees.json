@@ -1,6 +1,6 @@
 {
-  "edition": "11/19/26",
-  "verified": "2026-11-19",
+  "edition": "11/30/26",
+  "verified": "2026-12-01",
   "source": "https://www.uscis.gov/g-1055",
   "pp_fee": 1780,
   "fees": {
@@ -53,7 +53,7 @@
       }
     }
   },
-  "last_checked": "2026-11-29T22:22:21Z",
+  "last_checked": "2026-12-01T06:18:42Z",
   "status": "ok",
-  "status_message": ""
+  "status_message": "Edition auto-updated 11/19/26 -> 11/30/26; fees unchanged."
 }
