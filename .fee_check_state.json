@@ -1,5 +1,82 @@
 {
-  "pdf_sha256": "07877dbdc03f310489b4c92d05a437f56d1050ea8845f3cf1547ae05830105f3",
-  "last_checked": "2027-01-02T02:20:24Z",
-  "last_status": "ok"
+  "waiting": null,
+  "wording": {
+    "the G-1055 PDF": {
+      "H-2A": [
+        "I-129 - H-2A petitions If you are filing an H-2A petition with named workers.",
+        "Paper Filing:",
+        "(limited to 25 beneficiaries per petition)",
+        "$# *Including standalone Form plus additional fees I-129H2A, Petition for a Nonimmigrant Worker:",
+        "Online Filing:",
+        "$# plus H-2A Classification additional fees If you are filing as a Small Employer or Nonprofit.",
+        "Paper Filing:",
+        "$# plus additional fees, if applicable Online Filing:",
+        "$# plus additional fees, if applicable If you are filing an H-2A petition with unnamed workers.",
+        "Paper Filing:",
+        "(no limit to number of beneficiaries per petition)",
+        "$# plus additional fees Online Filing:",
+        "$# plus additional fees If you are filing as a Small Employer or Nonprofit.",
+        "Paper Filing:",
+        "$# plus additional fees, if applicable Online Filing:",
+        "$# plus additional fees, if applicable Additional Fees:",
+        "1. Asylum Program Fee a. If you are filing as a Regular Petitioner a. $# b. If you are filing as a Nonprofit b. $# c. If you are filing as a Small Employer c. $#"
+      ],
+      "H-2B": [
+        "I-129 - H-2B petitions If you are filing an H-2B petition with named workers.",
+        "Paper Filing:",
+        "$# (limited to 25 beneficiaries per petition)",
+        "plus additional fees Online Filing:",
+        "$# plus additional fees* If you are filing as a Small Employer or Nonprofit.",
+        "Paper Filing:",
+        "$# plus additional fees Online Filing:",
+        "$# plus additional fees* * Online filing for I-129 - H-2B petitions is only available for cap-exempt petitions.",
+        "If you are filing H-2B petition with unnamed workers.",
+        "Paper Filing:",
+        "$# (no limit to number of beneficiaries per petition)",
+        "plus additional fees Online Filing:",
+        "$# plus additional fees* If you are filing as a Small Employer or Nonprofit.",
+        "Paper Filing:",
+        "$# plus additional fees Online Filing:",
+        "$# plus additional fees* * Online filing for I-129 - H-2B petitions is only available for cap-exempt petitions.",
+        "Additional Fees:",
+        "1. H-2B petitioners must submit an additional Fraud 1. $# Prevention and Detection fee.",
+        "2. Asylum Program Fee 2. Varies a. If you are filing as a Regular Petitioner a. $# b. If you are filing as a Nonprofit b. $# c. If you are filing as a Small Employer c. $#"
+      ],
+      "I-907": [
+        "H-2B or R nonimmigrant Paper Filing:",
+        "$#* classification Online Filing:",
+        "$#*"
+      ]
+    },
+    "the fee page": {
+      "H-2A": [
+        "Filing Category Paper Filing Fee Online Filing Fee If you are filing an H-2A petition with named workers.",
+        "(limited to 25 beneficiaries per petition)",
+        "If you are filing as a Small Employer or Nonprofit.",
+        "$# plus additional fees $# plus additional fees, if applicable 1. $# plus additional fees 2. $# plus additional fees, if applicable If you are filing an H-2A petition with unnamed workers.",
+        "(no limit to number of beneficiaries per petition)",
+        "If you are filing as a Small Employer or Nonprofit.",
+        "$# plus additional fees $# plus additional fees, if applicable $# plus additional fees $# plus additional fees, if applicable Additional Fees:",
+        "Asylum Program Fee If you are filing as a Regular Petitioner If you are filing as a Nonprofit If you are filing as a Small Employer $# $# $# $# $# $#"
+      ],
+      "H-2B": [
+        "Filing Category Paper Filing Fee Online Filing Fee (Cap-Exempt Only)",
+        "If you are filing an H-2B petition with named workers.",
+        "(limited to 25 beneficiaries per petition)",
+        "If you are filing as a Small Employer or Nonprofit.",
+        "$# plus additional fees $# plus additional fees $# plus additional fees $# plus additional fees If you are filing H-2B petitions with unnamed workers.",
+        "(no limit to number of beneficiaries per petition)",
+        "If you are filing as a Small Employer or Nonprofit.",
+        "$# plus additional fees $# plus additional fees $# plus additional fees $# plus additional fees Additional Fees:",
+        "H-2B petitioners must submit an additional Fraud Prevention and Detection fee.",
+        "Asylum Program Fee If you are filing as a Regular Petitioner If you are filing as a Nonprofit;",
+        "If you are filing as a Small Employer.",
+        "$# Varies $# $# $# $# Varies $# $# $#"
+      ],
+      "I-907": [
+        "H-2B or R nonimmigrant classification.",
+        "$#* $#*"
+      ]
+    }
+  }
 }
