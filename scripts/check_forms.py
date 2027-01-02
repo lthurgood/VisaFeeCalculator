@@ -189,7 +189,7 @@ def main(get=fetch):
     if changed:
         rows = "\n".join(f"- `{key}`: {url}" for key, url in changed)
         open_issue(
-            f"[Alert] USCIS changed its filing rules: {', '.join(k for k, _ in changed)}",
+            f"[Alert] USCIS changed its filing rules: {', '.join(k for k, _ in changed)} (found {now_utc_str()})",
             f"## USCIS changed a form edition or a mailing address\n\n{rows}\n\n"
             f"`filing-rules.json` already has the new text. If an edition changed, the app "
             f"needs the new blank form before staff can print it.\n\n---\n_Detected: {now_utc_str()}_",
