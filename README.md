@@ -24,6 +24,10 @@ Outputs a printable PDF audit report with reference ID, employer name, preparer 
 
 The fees are sourced from USCIS Form G-1055, which USCIS revises periodically (a few times per year on average). Rather than manually monitor for changes, this repo runs an automated verification system:
 
+### Form editions and mailing addresses
+
+The same run also reads which editions of the I-129, I-907, G-1450, G-1650, G-28 and I-140 USCIS accepts, and where H-2B petitions with premium processing are mailed, from the USCIS form pages. It saves them in `filing-rules.json` and opens an issue when one changes. This part uses no AI. If a page can't be read, its last good value stays and `status` says which page failed.
+
 ### Twice-daily verification
 
 A GitHub Actions cron runs at 9 AM and 3 PM Pacific. Each run:

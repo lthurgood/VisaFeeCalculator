@@ -33,13 +33,21 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python scripts/check_fees.py
 
+      - name: Check form editions and mailing addresses
+        # No AI here. A problem must not stop the fee results from being saved.
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python scripts/check_forms.py
+
       - name: Commit state changes if any
         if: success()
         run: |
-          if [[ -n "$(git status --porcelain fees.json .fee_check_state.json)" ]]; then
+          if [[ -n "$(git status --porcelain fees.json .fee_check_state.json filing-rules.json)" ]]; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add fees.json .fee_check_state.json
+            git add fees.json .fee_check_state.json filing-rules.json
             git commit -m "chore: fee check state $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
             git push
           else
