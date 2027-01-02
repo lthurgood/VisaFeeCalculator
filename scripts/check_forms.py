@@ -13,13 +13,10 @@ from __future__ import annotations
 import json
 import re
 import sys
-import time
 from html.parser import HTMLParser
 from pathlib import Path
 
-import requests
-
-from check_fees import HTTP_TIMEOUT, now_utc_iso, now_utc_str, open_issue
+from common import download, now_utc_iso, now_utc_str, open_issue
 
 RULES_PATH = Path(__file__).resolve().parent.parent / "filing-rules.json"
 SITE = "https://www.uscis.gov"
@@ -139,18 +136,7 @@ def read_addresses(page):
 
 
 def fetch(url):
-    for attempt in range(3):
-        try:
-            r = requests.get(
-                url, timeout=HTTP_TIMEOUT,
-                headers={"User-Agent": "VisaFeeCalculator-FeeChecker/3.0"},
-            )
-            r.raise_for_status()
-            return r.text
-        except requests.RequestException:
-            if attempt == 2:
-                raise
-            time.sleep(5 * (attempt + 1))
+    return download(url).decode("utf-8")
 
 
 def check(old, get=fetch):
