@@ -22,7 +22,7 @@ Outputs a printable PDF audit report with reference ID, employer name, preparer 
 
 ## How the fee data stays current
 
-The fees come from USCIS Form G-1055, which USCIS revises a few times a year. A GitHub Actions job checks them once a day, at about 8 or 9 AM Pacific. It takes a few seconds, costs nothing and uses no AI.
+The fees come from USCIS Form G-1055, which USCIS revises a few times a year. A GitHub Actions job checks them once a day. It's set for 16:10 UTC (8:10 AM Pacific in winter, 9:10 AM in summer), but that time is only approximate: GitHub often starts it several hours late. It takes a few seconds, costs nothing and uses no AI.
 
 ### The daily fee check
 
@@ -38,6 +38,7 @@ It finds each amount by its label. If a label, an amount or the order isn't what
 | Same amounts | Updates the "last checked" time |
 | New edition, same amounts | Saves the new edition date by itself |
 | New amounts | Keeps the old ones, shows a warning on the calculator, and opens an issue for a person to confirm |
+| New wording around the fees | Opens an issue that shows the old and new wording, even if no amount changed |
 | USCIS can't be reached or read, or the two sources don't agree | Keeps the last good amounts, shows a warning, and opens an issue |
 
 ### Accepting new fees
@@ -52,13 +53,15 @@ The job reads USCIS again and saves the amounts. It refuses, and the run shows a
 
 ### If USCIS changes its wording
 
-The check then can't find a label and reports that it couldn't read the fees. Update the labels near the top of `scripts/read_fees.py` and run the tests.
+New text can mean a new fee, or a new limit on workers in one petition, and the calculator wouldn't know about either. The issue shows the old and new wording. Update `index.html` if it changes what an employer pays.
+
+If a label the check looks for is gone, it reports that it couldn't read the fees. Update the labels near the top of `scripts/read_fees.py` and run the tests.
 
 On those days only, the job can ask a Claude model to read the PDF and put its answer in the issue as a suggestion. It never changes the fees. The job asks Anthropic which models exist and picks the newest suitable one, so no model name has to be kept up to date. This needs an `ANTHROPIC_API_KEY` secret with credit, and is one question for each new issue, probably under $1. Without a key, the job does everything else the same.
 
 ### Form editions and mailing addresses
 
-The same run also reads which editions of the I-129, I-907, G-1450, G-1650, G-28 and I-140 USCIS accepts, and where H-2B petitions with premium processing are mailed, from the USCIS form pages. It saves them in `filing-rules.json` and opens an issue when one changes. If a page can't be read, its last good value stays and `status` says which page failed.
+The same run also reads which editions of the I-129, I-907, G-1450, G-1650, G-28 and I-140 USCIS accepts, and where H-2B petitions with premium processing are mailed, from the USCIS form pages. It saves them in `filing-rules.json` and opens an issue when one changes. If a page can't be read, its last good value stays and `status` says which page failed. If that page still can't be read the next day, an issue opens for it.
 
 ### Notifications
 
@@ -66,6 +69,8 @@ GitHub issues opened by the bot fan out automatically to:
 - **Slack**, via the GitHub Slack app subscribed to repo issues (`/github subscribe lthurgood/VisaFeeCalculator issues`)
 - **Email**, via standard GitHub notification settings
 - **Mobile push**, via the GitHub mobile app
+
+If a check breaks, or GitHub refuses to open an issue, the run shows as failed and GitHub emails about it. What was read is still saved.
 
 Silent runs produce no noise. You only hear from it when there's a decision for a human to make.
 
@@ -77,7 +82,7 @@ The badge at the top of the calculator displays the current verification status:
 
 > ✓ Fees verified · Ed. 05/06/26 · Checked May 8, 9:32 PM
 
-Timestamps render in the visitor's local timezone. The badge turns amber and a warning banner appears if a change is detected or the automated check has failed.
+Timestamps render in the visitor's local timezone. The badge turns amber and a warning banner appears if a change is detected, the automated check has failed, or the last check is more than 3 days old.
 
 ---
 
@@ -94,7 +99,7 @@ Timestamps render in the visitor's local timezone. The badge turns amber and a w
 | `scripts/check_forms.py` | The form edition and address check |
 | `scripts/common.py` | Downloading and opening issues, used by both checks |
 | `.github/workflows/check-fees.yml` | Runs both checks once a day and saves the results |
-| `.fee_check_state.json` | New amounts waiting for a person to accept |
+| `.fee_check_state.json` | New amounts waiting for a person to accept, and the wording around the fees |
 
 The `fees.json` file is intentionally user-facing: the calculator fetches it on page load and renders both the fee values and the verification status from it. The `.fee_check_state.json` file is internal state for the verifier and isn't read by the calculator.
 

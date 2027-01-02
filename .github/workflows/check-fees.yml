@@ -2,7 +2,7 @@ name: Check USCIS G-1055 Fees
 
 on:
   schedule:
-    # Once a day at 16:10 UTC (8:10 AM Pacific in winter, 9:10 AM in summer).
+    # Once a day. GitHub often starts it hours after this time (UTC).
     - cron: "10 16 * * *"
   workflow_dispatch:
     inputs:
@@ -40,15 +40,15 @@ jobs:
         run: python scripts/check_fees.py ${{ inputs.accept_new_fees && '--accept-new-fees' || '' }}
 
       - name: Check form editions and mailing addresses
-        # A problem must not stop the fee results from being saved.
+        # Runs even if the fee check failed.
         if: ${{ !cancelled() }}
-        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python scripts/check_forms.py
 
       - name: Save the results
+        # Runs even if a check failed, so one can't lose what the other found.
         # GitHub turns off schedules in public repos after 60 days without
         # activity, so this daily commit of last_checked keeps the check alive.
         if: ${{ !cancelled() }}

@@ -11,6 +11,7 @@ import requests
 
 import ask_ai
 import check_fees as c
+import common
 from read_fees import PAGE_URL, PDF_URL, read_page, read_pdf_text
 
 os.environ.pop("ANTHROPIC_API_KEY", None)
@@ -66,13 +67,19 @@ def refuses(read, *args):
 
 
 # The real text gives the right amounts, from both sources.
-assert read_pdf_text(TEXT) == KNOWN
-assert read_page(site()) == KNOWN
+pdf_fees, pdf_words = read_pdf_text(TEXT)
+page_fees, page_words = read_page(site())
+assert pdf_fees == page_fees == KNOWN
 
 # A changed amount is read as it is.
-assert read_pdf_text(swap(TEXT, ("$1,780*", "$1,965*")))["pp_fee"] == 1965
-assert read_pdf_text(swap(TEXT, ("$1,080", "$1,200")))["fees"]["h2b"]["named"]["large"]["filing"] == 1200
-assert read_page(site(swap(PAGE, ("$1,090", "$2,000"))))["fees"]["h2a"]["named"]["large"]["filing"] == 2000
+assert read_pdf_text(swap(TEXT, ("$1,780*", "$1,965*")))[0]["pp_fee"] == 1965
+assert read_pdf_text(swap(TEXT, ("$1,080", "$1,200")))[0]["fees"]["h2b"]["named"]["large"]["filing"] == 1200
+assert read_page(site(swap(PAGE, ("$1,090", "$2,000"))))[0]["fees"]["h2a"]["named"]["large"]["filing"] == 2000
+
+# The wording leaves out amounts, the edition and where the lines break.
+assert read_pdf_text(swap(TEXT, ("$1,080", "$12,200")).replace("11/30/26", "01/15/27").replace("  ", " \n "))[1] == pdf_words
+assert read_page(site(swap(PAGE, ("$1,090", "$985"))))[1] == page_words
+assert "(limited to 25 beneficiaries per petition)" in page_words["H-2B"] and "1,0" not in str([pdf_words, page_words])
 
 # Anything out of place is refused, not guessed.
 for bad in [
@@ -80,6 +87,9 @@ for bad in [
     swap(TEXT, ("$1,080", "$1,080 or $1,200")),  # an extra amount
     swap(TEXT, ("$1,080", "$1,080.50")),
     swap(TEXT, ("$1,780*", "$1,780* $1,900*")),
+    swap(TEXT, ("$1,780*", "$1,7801")),  # a footnote number after the amount
+    swap(TEXT, ("$150", "$1502")),
+    swap(TEXT, ("$1,780*", "$1, 780*")),
     swap(TEXT, ("H-2B or R nonimmigrant", "R nonimmigrant        ")),  # a missing row
     swap(TEXT, ("If you are filing H-2B petition with unnamed workers.", "")),
     swap(TEXT, ("filing as a Small Employer or Nonprofit", "filing as a Small Business or Nonprofit")),  # a renamed label
@@ -97,6 +107,9 @@ for bad in [
     swap(PAGE, ("<li>$1,090 plus additional fees<br><br>&nbsp;</li>", "")),
     swap(PAGE, ("$1,090 plus", "$1,090 or $1,200 plus")),
     swap(PAGE, ("H-2B or R nonimmigrant", "R nonimmigrant")),
+    swap(PAGE, ("<td>$1,780*</td>", "<td>$1,780<sup>1</sup></td>")),
+    swap(PAGE, ("<li>$1,090 plus", "<li>$1,090<sup>2</sup> plus")),
+    swap(PAGE, ("$150<br>", "$150<sup>2</sup><br>")),
     swap(PAGE, ("<td>$1,780*</td><td>$1,780*</td>", "<td>$1,780*</td><td>$1,780*</td><td>$9*</td>")),
     swap(PAGE, ("Regular Petitioner", "Large Petitioner")),
     swap(PAGE, ("with named workers", "with @"), ("with unnamed workers", "with named workers"), ("with @", "with unnamed workers")),
@@ -185,10 +198,82 @@ for unsure in [
     assert code == 1 and same_amounts(fees) and fees["status"] == "changes_detected", unsure
     assert "changed_at" in fees and fees["status_message"] and issues[-1][0].startswith("[Warning]")
 
+# The first run only saves the wording. New wording then opens one issue, with the same amounts.
+start()
+run()
+assert not issues and c.remembered()["wording"] == {c.PDF: pdf_words, c.PAGE: page_words}
+for old, new, shown in [
+    ("limited to 25 beneficiaries", "limited to 10 beneficiaries", "limited to 10 beneficiaries"),
+    ("Additional Fees:", "Additional Fees: Visa Integrity Fee: Varies", "+ Visa Integrity Fee:"),
+    ("$1,080", "$1,080 per beneficiary", "$# per beneficiary"),
+]:
+    start()
+    run()
+    other = (swap(TEXT, (old, new)), swap(PAGE, (old, new)))
+    code, fees = run(*other)
+    assert code == 0 and fees["status"] == "ok" and same_amounts(fees) and len(issues) == 1, new
+    title, body = issues[0]
+    assert title.startswith("[Alert] Fee Check: USCIS changed the wording") and body.count("```diff") == 2
+    assert shown in body and "\n- " in body and "\n+ " in body
+    run(*other)
+    assert len(issues) == 1, "told once"
+
+# When GitHub refuses an issue, the run fails, nothing becomes acceptable, and the next run tries again.
+def refused(title, body):
+    raise RuntimeError("403")
+
+
+for what in [NEW, (swap(TEXT, ("limited to 25", "limited to 10")), PAGE)]:
+    start()
+    run()
+    opened, before, c.open_issue = c.open_issue, c.remembered(), refused
+    try:
+        run(*what)
+        raise SystemExit("the run should fail")
+    except RuntimeError:
+        pass
+    c.open_issue = opened
+    fees = json.loads(c.FEES_PATH.read_text())
+    assert fees["status"] == ("changes_detected" if what is NEW else "ok") and same_amounts(fees)
+    assert c.remembered() == before
+    code, fees = run(*what, accept=True)
+    assert code == (1 if what is NEW else 0) and same_amounts(fees) and len(issues) == 1
+code, fees = run(*NEW)
+assert run(*NEW, accept=True)[0] == 0
+
+
+# The real open_issue, with a stand-in for GitHub.
+def github(titles, listing=200, creating=201):
+    asked = []
+
+    def get(*_, **__):
+        answer = requests.Response()
+        answer.status_code, answer._content = listing, json.dumps([{"title": t, "html_url": "x"} for t in titles]).encode()
+        return answer
+
+    def post(*_, json, **__):
+        asked.append(json["title"])
+        return Is(status_code=creating, text="refused", json=lambda: {"html_url": "x"})
+
+    common.requests = Is(get=get, post=post)
+    os.environ.update(GITHUB_TOKEN="test", GITHUB_REPOSITORY="a/b")
+    try:
+        common.open_issue("new", "body")
+        return asked
+    except (RuntimeError, requests.HTTPError):
+        return "failed"
+    finally:
+        common.requests = requests
+        del os.environ["GITHUB_TOKEN"], os.environ["GITHUB_REPOSITORY"]
+
+
+assert github(["old"]) == ["new"] and github(["old", "new"]) == []
+assert github([], creating=403) == "failed" and github([], listing=500) == "failed"
+
 # Fees fixed by hand in fees.json clear the alert.
 start()
 run(*NEW)
-c.FEES_PATH.write_text(json.dumps({**json.loads(c.FEES_PATH.read_text()), **read_pdf_text(NEW[0])}))
+c.FEES_PATH.write_text(json.dumps({**json.loads(c.FEES_PATH.read_text()), **read_pdf_text(NEW[0])[0]}))
 code, fees = run(*NEW)
 assert fees["status"] == "ok" and "changed_at" not in fees and fees["verified"] > START["verified"]
 

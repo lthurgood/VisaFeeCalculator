@@ -38,7 +38,10 @@ def download(url):
 
 
 def open_issue(title, body):
-    """Opens an issue unless one with this title is open. body can be a function, called only if it's needed."""
+    """Opens an issue unless one with this title is open. body can be a function, called only if it's needed.
+
+    Raises when GitHub refuses, so that the run shows as failed.
+    """
     token, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
     if not token or not repo:
         print(f"GITHUB_TOKEN/REPOSITORY not set, printing instead.\nTITLE: {title}\n{body() if callable(body) else body}")
@@ -48,9 +51,10 @@ def open_issue(title, body):
         params={"state": "open", "per_page": 50},
         headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
         timeout=HTTP_TIMEOUT,
-    ).json()
-    for issue in existing:
-        if isinstance(issue, dict) and issue.get("title") == title:
+    )
+    existing.raise_for_status()
+    for issue in existing.json():
+        if issue["title"] == title:
             print(f"Issue already open: {issue['html_url']} - skipping duplicate.")
             return
     r = requests.post(
@@ -59,5 +63,6 @@ def open_issue(title, body):
         headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
         timeout=HTTP_TIMEOUT,
     )
-    print(f"Issue created: {r.json().get('html_url')}" if r.status_code == 201
-          else f"Failed: {r.status_code}\n{r.text}")
+    if r.status_code != 201:
+        raise RuntimeError(f"GitHub didn't open the issue '{title}': {r.status_code} {r.text[:300]}")
+    print(f"Issue created: {r.json().get('html_url')}")

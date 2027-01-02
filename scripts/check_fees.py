@@ -8,6 +8,7 @@ check_fees.py - checks fees.json against USCIS once a day, without AI.
        - same amounts as fees.json: status ok. A new edition date is saved.
        - other amounts: status changes_detected, and an issue asks a person to
          confirm. Running with --accept-new-fees then saves them.
+     New wording around the fees opens an issue too, even if no amount changed.
   3. Otherwise nothing is guessed. fees.json keeps its amounts, the status says
      what went wrong, and an issue asks a person to look. Only then is a Claude
      model asked for a suggestion to put in the issue (see ask_ai.py).
@@ -19,6 +20,7 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
+from difflib import ndiff
 from pathlib import Path
 
 import requests
@@ -80,39 +82,45 @@ def changed_paths(current, found):
 
 
 def read_sources(get):
-    """What each source says, what went wrong, and the PDF if it arrived."""
-    found, problems, pdf = {}, {}, None
+    """The fees and wording in each source, what went wrong, and the PDF if it arrived."""
+    found, words, problems, pdf = {}, {}, {}, None
     try:
         pdf = get(PDF_URL)
         if not pdf.startswith(b"%PDF"):
             raise requests.RequestException("USCIS sent something that isn't a PDF")
-        found[PDF] = read_pdf(pdf)
+        found[PDF], words[PDF] = read_pdf(pdf)
     except Exception as e:  # a bad PDF must not hide what the page says
         problems[PDF] = e
     try:
-        found[PAGE] = read_page(lambda url: get(url).decode("utf-8"))
+        found[PAGE], words[PAGE] = read_page(lambda url: get(url).decode("utf-8"))
     except Exception as e:
         problems[PAGE] = e
-    return found, problems, pdf
+    return found, words, problems, pdf
 
 
-def waiting_amounts():
-    """The new amounts an issue has already shown, or None."""
-    return json.loads(STATE_PATH.read_text()).get("waiting") if STATE_PATH.exists() else None
+def remembered():
+    """waiting: the new amounts an issue has shown. wording: the text around the fees at the last run."""
+    state = json.loads(STATE_PATH.read_text(encoding="utf-8")) if STATE_PATH.exists() else {}
+    return {"waiting": state.get("waiting"), "wording": state.get("wording")}
 
 
-def save(current, status, message="", waiting=None):
+def remember(**what):
+    state = {**remembered(), **what}
+    STATE_PATH.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def save(current, status, message="", new_amounts=False):
     current["last_checked"] = now_utc_iso()
     current["status"] = status
     current["status_message"] = message
     # When the fees last changed without anyone confirming the new amounts.
     if status == "ok":
         current.pop("changed_at", None)
-    elif status == "changes_detected" and ("changed_at" not in current or (waiting and waiting != waiting_amounts())):
+    elif status == "changes_detected" and (new_amounts or "changed_at" not in current):
         current["changed_at"] = now_utc_iso()
     FEES_PATH.write_text(json.dumps(current, indent=2) + "\n")
-    if waiting or status == "ok":
-        STATE_PATH.write_text(json.dumps({"waiting": waiting}, indent=2) + "\n")
+    if status == "ok":
+        remember(waiting=None)
 
 
 def dollars(value):
@@ -181,9 +189,42 @@ def report_unsure(current, found, problems, pdf):
     open_issue(title, lambda: unsure_body(current, found, message, None if offline else pdf))
 
 
+def wording_changes(old, new):
+    """The old and new wording of each fee section that changed."""
+    blocks = []
+    for source, parts in new.items():
+        for part, lines in parts.items():
+            before = old.get(source, {}).get(part, [])
+            if lines != before:
+                diff = "\n".join(x for x in ndiff(before, lines) if not x.startswith("?"))
+                blocks.append(f"### {part}, in {source}\n\n```diff\n{diff}\n```")
+    return "\n\n".join(blocks)
+
+
+def report_wording(words):
+    """New text can mean a new fee or a new limit without any amount changing."""
+    old = remembered()["wording"]
+    if words == old:
+        return
+    if old:  # the first run has nothing to compare with
+        open_issue(
+            f"[Alert] Fee Check: USCIS changed the wording around its fees (found {now_utc_str()})",
+            f"## USCIS changed the wording around its fees\n\n"
+            f"The amounts could still be read. But new text can mean a new fee, or a new limit on "
+            f"workers in one petition. The calculator wouldn't know about either.\n\n"
+            f"Lines with `-` are the old wording and lines with `+` are the new. `$#` stands for an amount.\n\n"
+            f"{wording_changes(old, words)}\n\n"
+            f"## What to do\n\n"
+            f"1. Compare with the G-1055: {PDF_URL} and {PAGE_URL}\n"
+            f"2. If it changes what an employer pays, the calculator in `index.html` needs an update.\n"
+            f"3. Close this issue.\n\n---\n_Detected: {now_utc_str()}_",
+        )
+    remember(wording=words)
+
+
 def main(accept=False, get=download):
     current = json.loads(FEES_PATH.read_text())
-    found, problems, pdf = read_sources(get)
+    found, words, problems, pdf = read_sources(get)
 
     if problems or found[PDF] != found[PAGE]:
         report_unsure(current, found, problems, pdf)
@@ -194,12 +235,15 @@ def main(accept=False, get=download):
     new = found[PDF]
     changed = changed_paths(current, new)
     amounts = {"pp_fee": new["pp_fee"], "fees": new["fees"]}
-    seen = amounts == waiting_amounts()
+    seen = amounts == remembered()["waiting"]
     if changed and not (accept and seen):
-        save(current, "changes_detected", f"{len(changed)} fee change(s) waiting for a person to confirm.", amounts)
+        save(current, "changes_detected", f"{len(changed)} fee change(s) waiting for a person to confirm.", new_amounts=not seen)
         # The time keeps a second change from being skipped as a repeat of the first.
         found_at = current["changed_at"][:16].replace("T", " ")
         open_issue(f"[Alert] Fee Check: USCIS changed its fees (found {found_at} UTC)", changes_body(current, new))
+        # Only now, so that amounts no issue has shown can't be accepted.
+        remember(waiting=amounts)
+        report_wording(words)
         if accept:
             print("::error::Nothing was accepted. These amounts weren't in an issue yet. Check the new issue, then run this again.")
         return 1 if accept else 0
@@ -216,6 +260,7 @@ def main(accept=False, get=download):
     current.update(new)
     save(current, "ok", message)
     print(f"OK. Edition {new['edition']}. {message}")
+    report_wording(words)
     return 0
 
 

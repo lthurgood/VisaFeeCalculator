@@ -5,7 +5,7 @@ petitions with premium processing are mailed, and writes filing-rules.json.
 
 No AI and no cost: USCIS lists both as plain text on its form pages. Anything
 that can't be read keeps its last good value, and the status says what failed.
-A change opens an issue.
+A change opens an issue, and so does a page that can't be read two days in a row.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -23,6 +24,9 @@ SITE = "https://www.uscis.gov"
 FORMS = ["i-129", "i-907", "g-1450", "g-1650", "g-28", "i-140"]
 ADDRESSES = f"{SITE}/i-129-addresses"
 H2B_PREMIUM = "H-2B Petitions - With a Concurrent Request for Premium Processing"
+
+# More than one daily run, so a single bad answer from USCIS makes no noise.
+TOO_OLD = timedelta(hours=36)
 
 EDITION = re.compile(r"\b\d{2}/\d{2}/\d{2}\b(?!\d)")
 CITY_LINE = re.compile(r"^.+, [A-Z]{2} \d{5}(-\d{4})?$")
@@ -146,12 +150,12 @@ def check(old, get=fetch):
     jobs = [(f, f"{SITE}/{f}", read_form) for f in FORMS]
     jobs.append(("h2b_premium", ADDRESSES, read_addresses))
     for key, url, read in jobs:
+        before = new["h2b_premium"] if key == "h2b_premium" else new["forms"].get(key)
         try:
             found = {**read(get(url)), "source": url}
         except Exception as e:  # one bad page must not hide the others
-            failed.append(f"{key}: {type(e).__name__}: {e}"[:200])
+            failed.append((key, url, f"{type(e).__name__}: {e}"[:200], (before or {}).get("checked")))
             continue
-        before = new["h2b_premium"] if key == "h2b_premium" else new["forms"].get(key)
         found["checked"] = now_utc_iso()
         if before:
             same = all(before.get(k) == v for k, v in found.items() if k not in ("checked", "page_updated"))
@@ -164,17 +168,24 @@ def check(old, get=fetch):
     return new, changed, failed
 
 
-def main():
+def too_old(checked):
+    """Whether a page was last read too long ago, or never."""
+    if not checked:
+        return True
+    return datetime.now(timezone.utc) - datetime.strptime(checked, "%Y-%m-%dT%H:%M:%S%z") > TOO_OLD
+
+
+def main(get=fetch):
     old = json.loads(RULES_PATH.read_text()) if RULES_PATH.exists() else {}
-    new, changed, failed = check(old)
+    new, changed, failed = check(old, get)
     rules = {
         "last_checked": now_utc_iso(),
         "status": "check_failed" if failed else "ok",
-        "status_message": "; ".join(failed),
+        "status_message": "; ".join(f"{key}: {why}" for key, _, why, _ in failed),
         **new,
     }
     RULES_PATH.write_text(json.dumps(rules, indent=2, ensure_ascii=False) + "\n")
-    print(f"status {rules['status']}; changed {[k for k, _ in changed]}; failed {failed}")
+    print(f"status {rules['status']}; changed {[k for k, _ in changed]}; failed: {rules['status_message'] or 'none'}")
     if changed:
         rows = "\n".join(f"- `{key}`: {url}" for key, url in changed)
         open_issue(
@@ -183,11 +194,19 @@ def main():
             f"`filing-rules.json` already has the new text. If an edition changed, the app "
             f"needs the new blank form before staff can print it.\n\n---\n_Detected: {now_utc_str()}_",
         )
-    if len(failed) == len(FORMS) + 1:
-        open_issue(
-            "[Warning] Filing rules check: no USCIS page could be read",
-            f"## USCIS pages couldn't be read\n\nCheck {SITE}/i-129 by hand.\n\n---\n_Checked: {now_utc_str()}_",
-        )
+    for key, url, why, checked in failed:
+        if too_old(checked):
+            open_issue(
+                f"[Warning] Filing rules check: {url.replace('https://www.', '')} can't be read",
+                f"## The check can't read {url}\n\n"
+                f"Last read: {checked or 'never'}. Until it works again, a change there goes unnoticed.\n\n"
+                f"What went wrong: `{why}`\n\n"
+                f"## What to do\n\n"
+                f"1. Open the page and compare it with `{key}` in `filing-rules.json`.\n"
+                f"2. If the page opens normally, USCIS probably changed its layout, and "
+                f"`scripts/check_forms.py` needs an update.\n"
+                f"3. Close this issue once the check is ok again.\n\n---\n_Checked: {now_utc_str()}_",
+            )
     return 0
 
 

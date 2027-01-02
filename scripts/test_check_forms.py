@@ -1,5 +1,10 @@
 """Run with: python scripts/test_check_forms.py"""
 
+import json
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
 import check_forms as c
 
 
@@ -59,6 +64,38 @@ assert not changed and not failed
 pages[f"{c.SITE}/i-907"] = form("01/01/27" + TAIL)
 del pages[f"{c.SITE}/i-129"]
 second, changed, failed = c.check(first, pages.__getitem__)
-assert [k for k, _ in changed] == ["i-907"] and len(failed) == 1 and failed[0].startswith("i-129")
+assert [k for k, _ in changed] == ["i-907"] and [f[0] for f in failed] == ["i-129"]
 assert second["forms"]["i-129"] == first["forms"]["i-129"]
+
+
+# The whole check. A page that can't be read opens an issue only once its last good check is old.
+c.RULES_PATH = Path(tempfile.mkdtemp()) / "filing-rules.json"
+issues = []
+c.open_issue = lambda title, body: issues.append((title, body))
+
+
+def run(hours, pages):
+    """Runs the check as if every page was last read this many hours ago."""
+    time = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for rule in [*first["forms"].values(), first["h2b_premium"]]:
+        rule["checked"] = time
+    c.RULES_PATH.write_text(json.dumps(first))
+    issues.clear()
+    assert c.main(pages.__getitem__) == 0
+    return json.loads(c.RULES_PATH.read_text()), [title for title, _ in issues]
+
+
+pages = {f"{c.SITE}/{f}": form("09/09/26" + TAIL) for f in c.FORMS} | {c.ADDRESSES: good}
+rules, titles = run(60, pages)
+assert rules["status"] == "ok" and not titles
+del pages[f"{c.SITE}/i-129"]
+pages[c.ADDRESSES] = "<p>A new layout</p>"
+rules, titles = run(24, pages)
+assert rules["status"] == "check_failed" and rules["status_message"].startswith("i-129: ") and not titles
+rules, titles = run(48, pages)
+assert titles == [f"[Warning] Filing rules check: uscis.gov/{p} can't be read" for p in ("i-129", "i-129-addresses")]
+assert rules["forms"]["i-129"] == first["forms"]["i-129"] and first["forms"]["i-129"]["checked"] in issues[0][1]
+# A page that was never read counts as old.
+del first["forms"]["i-129"]
+assert run(1, pages)[1] == ["[Warning] Filing rules check: uscis.gov/i-129 can't be read"]
 print("ok")
