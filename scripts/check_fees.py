@@ -283,10 +283,15 @@ def update_state(state, *, pdf_hash, status):
     save_state(state)
 
 
-def update_fees_status(current, status, message="", bump_verified=False):
+def update_fees_status(current, status, message="", bump_verified=False, new_pdf=False):
     current["last_checked"] = now_utc_iso()
     current["status"] = status
     current["status_message"] = message
+    # When the fees last changed without anyone confirming the new amounts.
+    if status == "ok":
+        current.pop("changed_at", None)
+    elif status == "changes_detected" and (new_pdf or "changed_at" not in current):
+        current["changed_at"] = now_utc_iso()
     if bump_verified:
         current["verified"] = today_utc()
     FEES_PATH.write_text(json.dumps(current, indent=2) + "\n")
@@ -436,7 +441,8 @@ def main():
     # Case C: disagreement
     if disagreements:
         update_fees_status(current, "changes_detected",
-                           f"{len(disagreements)} field(s) had model disagreement.")
+                           f"{len(disagreements)} field(s) had model disagreement.",
+                           new_pdf=not unchanged)
         update_state(state, pdf_hash=pdf_hash, status="changes_detected")
         body = build_disagreement_body(results, consensus, current, disagreements, diffs, failed, pdf_hash)
         open_issue(f"[Warning] Fee Check: Model disagreement on G-1055 (live edition {consensus.get('edition')})", body)
@@ -444,7 +450,7 @@ def main():
         return 0
 
     # Case D: high-confidence diff
-    update_fees_status(current, "changes_detected", f"{len(diffs)} fee change(s) detected by all models.")
+    update_fees_status(current, "changes_detected", f"{len(diffs)} fee change(s) detected by all models.", new_pdf=not unchanged)
     update_state(state, pdf_hash=pdf_hash, status="changes_detected")
     body = build_high_confidence_body(consensus, current, diffs, succeeded, pdf_hash)
     open_issue(f"[Alert] Fee Check: G-1055 fees changed (live edition {consensus.get('edition')})", body)
