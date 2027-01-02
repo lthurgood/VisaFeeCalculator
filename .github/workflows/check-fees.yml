@@ -2,14 +2,18 @@ name: Check USCIS G-1055 Fees
 
 on:
   schedule:
-    # Twice daily: 16:00 UTC (~9 AM PT) and 22:00 UTC (~3 PM PT)
-    # Drifts by 1 hour during PST (winter) — close enough.
-    - cron: "0 16,22 * * *"
+    # Once a day. GitHub often starts it hours after this time (UTC).
+    - cron: "10 16 * * *"
   workflow_dispatch:
+    inputs:
+      accept_new_fees:
+        description: "Accept the new fees (tick only after checking the issue against the G-1055)"
+        type: boolean
+        default: false
 
 jobs:
   check-fees:
-    name: Hash + consensus extraction
+    name: Check fees and filing rules
     runs-on: ubuntu-latest
     permissions:
       contents: write   # commit fees.json + .fee_check_state.json updates
@@ -24,22 +28,35 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install --quiet anthropic requests
+        # pypdf is pinned because the check depends on how it lays out the text.
+        run: pip install --quiet requests pypdf==6.21.4
 
       - name: Run fee checker
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          # Optional. Used only when the fees can't be read by plain code.
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: python scripts/check_fees.py
+        run: python scripts/check_fees.py ${{ inputs.accept_new_fees && '--accept-new-fees' || '' }}
 
-      - name: Commit state changes if any
-        if: success()
+      - name: Check form editions and mailing addresses
+        # Runs even if the fee check failed.
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python scripts/check_forms.py
+
+      - name: Save the results
+        # Runs even if a check failed, so one can't lose what the other found.
+        # GitHub turns off schedules in public repos after 60 days without
+        # activity, so this daily commit of last_checked keeps the check alive.
+        if: ${{ !cancelled() }}
         run: |
-          if [[ -n "$(git status --porcelain fees.json .fee_check_state.json)" ]]; then
+          if [[ -n "$(git status --porcelain fees.json .fee_check_state.json filing-rules.json)" ]]; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add fees.json .fee_check_state.json
+            git add fees.json .fee_check_state.json filing-rules.json
             git commit -m "chore: fee check state $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
             git push
           else

@@ -706,8 +706,15 @@ function applyStatus(data, isFallback) {
   const status = data.status || 'ok';
   const ver = data.verified;
   const lastChecked = data.last_checked || ver;
+  // The check runs once a day. A missing or unreadable time counts as old too.
+  const isOld = !(Date.now() - Date.parse(lastChecked) <= 3 * 86400000);
 
-  if (status === 'ok') {
+  if (status === 'ok' && isOld) {
+    badgeText.textContent = `Check is out of date \u00b7 Ed. ${data.edition} \u00b7 Last checked ${fmtDateTime(lastChecked)}`;
+    badge.classList.add('stale');
+    banner.style.display = 'flex';
+    bannerSpan.innerHTML = `The fees haven't been checked since ${fmtDateTime(lastChecked)}. Verify against the live G-1055 before filing. <a href="https://www.uscis.gov/g-1055" target="_blank" style="color:#7a5200;">uscis.gov/g-1055</a>`;
+  } else if (status === 'ok') {
     badgeText.textContent = `Fees verified \u00b7 Ed. ${data.edition} \u00b7 Checked ${fmtDateTime(lastChecked)}`;
     badge.classList.remove('stale');
     banner.style.display = 'none';

@@ -1,0 +1,170 @@
+{
+  "last_checked": "2027-01-02T10:42:18Z",
+  "status": "ok",
+  "status_message": "",
+  "forms": {
+    "i-129": {
+      "edition": "09/09/26",
+      "also_accepted": [],
+      "prior_accepted": false,
+      "note": "",
+      "page_updated": "12/01/2026",
+      "source": "https://www.uscis.gov/i-129",
+      "checked": "2027-01-02T10:42:17Z"
+    },
+    "i-907": {
+      "edition": "04/01/24",
+      "also_accepted": [],
+      "prior_accepted": false,
+      "note": "",
+      "page_updated": "12/01/2026",
+      "source": "https://www.uscis.gov/i-907",
+      "checked": "2027-01-02T10:42:17Z"
+    },
+    "g-1450": {
+      "edition": "02/06/26",
+      "also_accepted": [],
+      "prior_accepted": true,
+      "note": "We will also accept prior editions.",
+      "page_updated": "12/01/2026",
+      "source": "https://www.uscis.gov/g-1450",
+      "checked": "2027-01-02T10:42:17Z"
+    },
+    "g-1650": {
+      "edition": "06/03/25",
+      "also_accepted": [],
+      "prior_accepted": false,
+      "note": "",
+      "page_updated": "06/03/2026",
+      "source": "https://www.uscis.gov/g-1650",
+      "checked": "2027-01-02T10:42:17Z"
+    },
+    "g-28": {
+      "edition": "09/14/26",
+      "also_accepted": [
+        "09/17/18",
+        "05/23/18"
+      ],
+      "prior_accepted": false,
+      "note": "Starting Jan. 7, 2027, we will accept only the 09/14/26 edition. Until then, you can also use the 09/17/18 and 05/23/18 editions.",
+      "page_updated": "12/07/2026",
+      "source": "https://www.uscis.gov/g-28",
+      "checked": "2027-01-02T10:42:18Z"
+    },
+    "i-140": {
+      "edition": "06/07/24",
+      "also_accepted": [],
+      "prior_accepted": false,
+      "note": "",
+      "page_updated": "07/24/2026",
+      "source": "https://www.uscis.gov/i-140",
+      "checked": "2027-01-02T10:42:18Z"
+    }
+  },
+  "h2b_premium": {
+    "offices": [
+      {
+        "name": "USCIS Chicago Lockbox",
+        "states": [
+          "Alaska",
+          "Connecticut",
+          "Delaware",
+          "District of Columbia",
+          "Idaho",
+          "Illinois",
+          "Indiana",
+          "Iowa",
+          "Maine",
+          "Maryland",
+          "Massachusetts",
+          "Michigan",
+          "Minnesota",
+          "Missouri",
+          "Montana",
+          "New Hampshire",
+          "New Jersey",
+          "New York",
+          "North Carolina",
+          "North Dakota",
+          "Ohio",
+          "Oregon",
+          "Pennsylvania",
+          "Rhode Island",
+          "South Carolina",
+          "South Dakota",
+          "Tennessee",
+          "Utah",
+          "Vermont",
+          "Washington",
+          "West Virginia",
+          "Wisconsin",
+          "Wyoming"
+        ],
+        "usps": [
+          "USCIS",
+          "Attn: Premium I-129 H-2B",
+          "P.O. Box 822458",
+          "Chicago, IL 60680"
+        ],
+        "courier": [
+          "USCIS",
+          "Attn: Premium I-129 H-2B (Box 822458)",
+          "131 S. Dearborn St. - 3rd Floor",
+          "Chicago, IL 60603-5517"
+        ]
+      },
+      {
+        "name": "USCIS Phoenix Lockbox",
+        "states": [
+          "Alabama",
+          "American Samoa",
+          "Arizona",
+          "Arkansas",
+          "Armed Forces – America",
+          "Armed Forces – Europe",
+          "Armed Forces – Pacific",
+          "California",
+          "Colorado",
+          "Commonwealth of the Northern Mariana Islands",
+          "Florida",
+          "Georgia",
+          "Guam",
+          "Hawaii",
+          "Kansas",
+          "Kentucky",
+          "Louisiana",
+          "Marshall Islands",
+          "Micronesia",
+          "Mississippi",
+          "Nebraska",
+          "Nevada",
+          "New Mexico",
+          "Oklahoma",
+          "Palau",
+          "Puerto Rico",
+          "Texas",
+          "U.S. Virgin Islands",
+          "Virginia"
+        ],
+        "usps": [
+          "USCIS",
+          "Attn: Premium I-129 H-2B",
+          "P.O. Box 21501",
+          "Phoenix, AZ 85036-1501"
+        ],
+        "courier": [
+          "USCIS",
+          "Attn: Premium I-129 H-2B (Box 21501)",
+          "2108 E. Elliot Rd.",
+          "Tempe, AZ 85284-1806"
+        ]
+      }
+    ],
+    "notices": [
+      "Alert: On Dec. 1, 2026, we changed the filing location for Form I-129, Petition for a Nonimmigrant Worker. If you are filing Form I-129 by mail, review the accordions below to determine where to file your form based on your reason for filing. We will provide a 30-day grace period and accept forms postmarked on or before Jan. 4, 2027, that are sent to any prior filing location."
+    ],
+    "page_updated": "12/01/2026",
+    "source": "https://www.uscis.gov/i-129-addresses",
+    "checked": "2027-01-02T10:42:18Z"
+  }
+}
